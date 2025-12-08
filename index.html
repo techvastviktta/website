@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tech Vastviktta | The Unknown Reality</title>
+    <link rel="icon" href="favicon.ico" type="image/x-icon">
+    <style>
+        /* --- RESET & VARIABLES --- */
+        :root {
+            --bg-color: #050505;
+            --text-color: #e0e0e0;
+            --accent-color: #4a4a4a;
+            --subtle-color: #1f1f1f;
+            --cursor-size: 400px;
+            --font-main: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            overflow: hidden; /* Prevent scroll for the immersive hero feel */
+            cursor: none; /* Custom cursor handling */
+            perspective: 1000px; /* Enable 3D space */
+        }
+
+        /* --- TYPOGRAPHY IMPORTS --- */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;600&family=JetBrains+Mono:wght@100;400&display=swap');
+
+        /* --- LAYOUT --- */
+        .wrapper {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            transition: opacity 1s ease;
+            transform-style: preserve-3d; /* For parallax */
+            will-change: transform;
+        }
+
+        /* --- CANVAS BACKGROUND --- */
+        #noise-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            opacity: 0.4;
+            pointer-events: none;
+        }
+        
+        /* CRT Scanline Overlay */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 92;
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.2) 50%,
+                rgba(0,0,0,0.2)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            animation: scanlineScroll 10s linear infinite;
+        }
+
+        @keyframes scanlineScroll {
+            0% { background-position: 0 0; }
+            100% { background-position: 0 100%; }
+        }
+
+        /* Added Grain Overlay */
+        .noise-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 90;
+            opacity: 0.07; /* Slightly increased for texture */
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='1'/%3E%3C/svg%3E");
+        }
+
+        #particle-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+        }
+
+        /* --- MATRIX CANVAS --- */
+        #matrix-canvas {
+            display: none;
+            position: fixed;
+            top: 0; 
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 95; /* Above almost everything */
+            background: black;
+        }
+
+        /* --- SPOTLIGHT EFFECT --- */
+        .spotlight {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 3;
+            background: radial-gradient(
+                circle at var(--x, 50%) var(--y, 50%), 
+                transparent 0%, 
+                rgba(5, 5, 5, 0.8) 40%, 
+                rgba(5, 5, 5, 1) 100%
+            );
+            mix-blend-mode: multiply;
+        }
+
+        /* --- UI ELEMENTS --- */
+        .content {
+            text-align: center;
+            position: relative;
+            z-index: 20;
+            mix-blend-mode: color-dodge; /* Interacts with the spotlight */
+            padding: 20px;
+            transform-style: preserve-3d;
+        }
+
+        .label-mono {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            letter-spacing: 0.2em;
+            color: #666;
+            margin-bottom: 2rem;
+            display: block;
+            opacity: 0;
+            animation: fadeUp 1s ease 1s forwards;
+            text-transform: uppercase;
+        }
+
+        .hero-title {
+            font-size: clamp(2rem, 8vw, 6rem);
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            line-height: 1.1;
+            margin-bottom: 1.5rem;
+            min-height: 1.1em; /* Prevent layout shift */
+            color: #fff;
+            position: relative;
+            transform: translateZ(50px); /* 3D Depth */
+        }
+
+        /* Glitch Animation Classes */
+        .glitch-active {
+            animation: glitch-anim 0.3s infinite;
+            color: #fff;
+            text-shadow: 2px 0 #ff00c1, -2px 0 #00fff9;
+        }
+
+        @keyframes glitch-anim {
+            0% { transform: translate(0) }
+            20% { transform: translate(-2px, 2px) }
+            40% { transform: translate(-2px, -2px) }
+            60% { transform: translate(2px, 2px) }
+            80% { transform: translate(2px, -2px) }
+            100% { transform: translate(0) }
+        }
+
+        .tagline {
+            font-family: var(--font-mono);
+            font-size: clamp(0.8rem, 2vw, 1.1rem);
+            color: #888;
+            font-weight: 100;
+            margin-bottom: 4rem;
+            opacity: 0;
+            animation: fadeUp 1s ease 2.5s forwards;
+            transform: translateZ(20px);
+        }
+
+        /* System Messages */
+        .system-msg {
+            position: absolute;
+            bottom: -50px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            font-family: var(--font-mono);
+            color: #00ff41;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: opacity 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            min-height: 1.2em;
+        }
+
+        .typing-cursor::after {
+            content: '█';
+            animation: blink 1s infinite;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* --- GHOST BUTTON --- */
+        .btn-entry {
+            position: relative;
+            display: inline-block;
+            padding: 1.2rem 3rem;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: transparent;
+            color: rgba(255, 255, 255, 0.7);
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            cursor: pointer;
+            overflow: hidden;
+            transition: all 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+            opacity: 0;
+            animation: fadeUp 1s ease 3s forwards;
+            margin: 0 10px;
+            transform: translateZ(30px);
+        }
+
+        .btn-entry::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .btn-entry:hover {
+            border-color: rgba(255, 255, 255, 0.6);
+            color: #fff;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.05);
+        }
+
+        .btn-entry:hover::before {
+            left: 100%;
+        }
+
+        /* Terminate Button Specifics */
+        .btn-terminate {
+            display: none; /* Hidden initially */
+            border-color: rgba(255, 50, 50, 0.3);
+            color: rgba(255, 80, 80, 0.8);
+            animation: none; /* Manual control */
+            opacity: 0;
+            transition: opacity 1s ease, border-color 0.3s, color 0.3s, box-shadow 0.3s;
+        }
+
+        .btn-terminate:hover {
+            border-color: #ff0000;
+            color: #ff0000;
+            box-shadow: 0 0 30px rgba(255, 0, 0, 0.2);
+        }
+
+        /* Screen Shake Animation */
+        .shake-active {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            transform: translate3d(0, 0, 0);
+            backface-visibility: hidden;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        /* Final Message Container */
+        .final-overlay {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+            text-align: center;
+            width: 90%;
+            max-width: 600px;
+        }
+
+        .final-title {
+            font-family: var(--font-mono);
+            color: #ff0000;
+            font-size: 2rem;
+            margin-bottom: 2rem;
+            letter-spacing: 5px;
+            text-shadow: 0 0 10px rgba(255,0,0,0.5);
+            background: black;
+            display: inline-block;
+            padding: 10px;
+        }
+
+        .final-text {
+            font-family: var(--font-mono);
+            color: #00ff41;
+            font-size: 1.2rem;
+            line-height: 1.6;
+            background: rgba(0,0,0,0.9);
+            padding: 20px;
+            border: 1px solid #00ff41;
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.2);
+        }
+
+        .final-sub {
+            display: block;
+            margin-top: 15px;
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        /* --- CUSTOM CURSOR --- */
+        .cursor-ring {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 40px;
+            height: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 100;
+            transform: translate(-50%, -50%);
+            transition: width 0.3s, height 0.3s, background 0.3s;
+            mix-blend-mode: difference;
+        }
+
+        .cursor-dot {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 4px;
+            background: white;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 101;
+            transform: translate(-50%, -50%);
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 768px) {
+            body { cursor: auto; }
+            .cursor-ring, .cursor-dot { display: none; }
+            .spotlight { background: radial-gradient(circle at 50% 50%, transparent 20%, rgba(5,5,5,0.9) 100%); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Background Layers -->
+    <div class="scanlines"></div>
+    <div class="noise-overlay"></div>
+    <canvas id="particle-canvas"></canvas>
+    <canvas id="matrix-canvas"></canvas>
+    <div class="spotlight" id="spotlight-overlay"></div>
+
+    <!-- Custom Cursor -->
+    <div class="cursor-ring" id="cursor-ring"></div>
+    <div class="cursor-dot" id="cursor-dot"></div>
+
+    <!-- Main Content -->
+    <div class="wrapper" id="main-wrapper">
+        <div class="content">
+            <span class="label-mono" id="status-label">System Status: Online</span>
+            <div class="hero-title" id="scramble-text"></div>
+            <p class="tagline">Bridging the Void // Reality Reimagined</p>
+            
+            <button class="btn-entry" id="enter-btn">Decrypt Sequence</button>
+            <button class="btn-entry btn-terminate" id="terminate-btn">TERMINATE SESSION</button>
+            
+            <div class="system-msg" id="sys-msg"></div>
+        </div>
+    </div>
+
+    <!-- Final Overlay -->
+    <div class="final-overlay" id="final-msg">
+        <h1 class="final-title glitch-active">ERROR 404</h1>
+        <div class="final-text">
+            TERMINATION PROTOCOL FAILED.<br>
+            THE SYSTEM HAS SECURED YOUR REALITY.<br>
+            <span class="final-sub">THERE IS NO ESCAPE. CLOSE THE TAB TO EXIT.</span>
+            <span class="final-sub">GOODBYE.</span>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        // --- CONFIGURATION ---
+        const config = {
+            particleColor: 'rgba(200, 200, 200, 0.5)',
+            lineColor: 'rgba(200, 200, 200, 0.15)',
+            particleAmount: window.innerWidth < 768 ? 40 : 100,
+            defaultSpeed: 0.3,
+            variantSpeed: 0.5,
+            linkRadius: 150,
+        };
+
+        // --- AUDIO SYSTEM (GENERATIVE DRONE) ---
+        class AudioController {
+            constructor() {
+                this.ctx = null;
+                this.osc1 = null;
+                this.osc2 = null;
+                this.gainNode = null;
+                this.initialized = false;
+            }
+
+            init() {
+                if (this.initialized) return;
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+                
+                // Master Gain
+                this.gainNode = this.ctx.createGain();
+                this.gainNode.gain.value = 0; // Start silent
+                this.gainNode.connect(this.ctx.destination);
+
+                // Oscillator 1 (Deep Drone)
+                this.osc1 = this.ctx.createOscillator();
+                this.osc1.type = 'sawtooth';
+                this.osc1.frequency.value = 55; // Low A
+                
+                // Filter for Osc 1 (Darken the sound)
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 200;
+                this.osc1.connect(filter);
+                filter.connect(this.gainNode);
+
+                // LFO to modulate filter (Breathing effect)
+                const lfo = this.ctx.createOscillator();
+                lfo.type = 'sine';
+                lfo.frequency.value = 0.2; // Very slow
+                const lfoGain = this.ctx.createGain();
+                lfoGain.gain.value = 100; // Depth of modulation
+                lfo.connect(lfoGain);
+                lfoGain.connect(filter.frequency);
+                lfo.start();
+
+                // Oscillator 2 (Sub Sine for weight)
+                this.osc2 = this.ctx.createOscillator();
+                this.osc2.type = 'sine';
+                this.osc2.frequency.value = 54; // Slightly detuned
+                const gain2 = this.ctx.createGain();
+                gain2.gain.value = 0.5;
+                this.osc2.connect(gain2);
+                gain2.connect(this.gainNode);
+
+                this.osc1.start();
+                this.osc2.start();
+                this.initialized = true;
+            }
+
+            fadeIn() {
+                if (!this.initialized) this.init();
+                this.ctx.resume().then(() => {
+                    const now = this.ctx.currentTime;
+                    this.gainNode.gain.cancelScheduledValues(now);
+                    this.gainNode.gain.setValueAtTime(0, now);
+                    this.gainNode.gain.linearRampToValueAtTime(0.15, now + 4); // Fade in over 4s
+                });
+            }
+
+            stop() {
+                if(this.ctx) {
+                    const now = this.ctx.currentTime;
+                    this.gainNode.gain.exponentialRampToValueAtTime(0.001, now + 1);
+                    setTimeout(() => this.ctx.suspend(), 1000);
+                }
+            }
+        }
+
+        const audioSys = new AudioController();
+
+
+        // --- MOUSE TRACKING & PARALLAX ---
+        const mouse = { x: -1000, y: -1000 }; 
+        const spotlight = document.getElementById('spotlight-overlay');
+        const cursorRing = document.getElementById('cursor-ring');
+        const cursorDot = document.getElementById('cursor-dot');
+        const wrapper = document.getElementById('main-wrapper');
+
+        document.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+
+            // CSS Variables for Spotlight
+            document.documentElement.style.setProperty('--x', `${mouse.x}px`);
+            document.documentElement.style.setProperty('--y', `${mouse.y}px`);
+
+            // Cursor Movement
+            cursorRing.style.left = `${mouse.x}px`;
+            cursorRing.style.top = `${mouse.y}px`;
+            cursorDot.style.left = `${mouse.x}px`;
+            cursorDot.style.top = `${mouse.y}px`;
+
+            // 3D Parallax Effect
+            const xPercent = (mouse.x / window.innerWidth) - 0.5;
+            const yPercent = (mouse.y / window.innerHeight) - 0.5;
+            
+            // Subtle tilt (max 10 degrees)
+            wrapper.style.transform = `
+                rotateY(${xPercent * 10}deg) 
+                rotateX(${yPercent * -10}deg)
+            `;
+        });
+
+        // Hover effects
+        const btn = document.getElementById('enter-btn');
+        const termBtn = document.getElementById('terminate-btn');
+        const buttons = [btn, termBtn];
+
+        buttons.forEach(b => {
+            b.addEventListener('mouseenter', () => {
+                cursorRing.style.width = '60px';
+                cursorRing.style.height = '60px';
+                cursorRing.style.background = 'rgba(255,255,255,0.1)';
+                cursorRing.style.mixBlendMode = 'normal';
+            });
+            b.addEventListener('mouseleave', () => {
+                cursorRing.style.width = '40px';
+                cursorRing.style.height = '40px';
+                cursorRing.style.background = 'transparent';
+                cursorRing.style.mixBlendMode = 'difference';
+            });
+        });
+
+        // --- TYPING HELPER ---
+        function typeWriter(elementId, text, speed = 50) {
+            const el = document.getElementById(elementId);
+            el.innerHTML = '';
+            el.classList.add('typing-cursor');
+            let i = 0;
+            return new Promise(resolve => {
+                function type() {
+                    if (i < text.length) {
+                        el.innerHTML += text.charAt(i);
+                        i++;
+                        setTimeout(type, speed);
+                    } else {
+                        el.classList.remove('typing-cursor');
+                        resolve();
+                    }
+                }
+                type();
+            });
+        }
+
+        // --- SCRAMBLE TEXT EFFECT ---
+        class TextScramble {
+            constructor(el) {
+                this.el = el;
+                this.chars = '!<>-_\\/[]{}—=+*^?#________';
+                this.update = this.update.bind(this);
+            }
+            setText(newText) {
+                const oldText = this.el.innerText;
+                const length = Math.max(oldText.length, newText.length);
+                const promise = new Promise((resolve) => this.resolve = resolve);
+                this.queue = [];
+                for (let i = 0; i < length; i++) {
+                    const from = oldText[i] || '';
+                    const to = newText[i] || '';
+                    const start = Math.floor(Math.random() * 40);
+                    const end = start + Math.floor(Math.random() * 40);
+                    this.queue.push({ from, to, start, end });
+                }
+                cancelAnimationFrame(this.frameRequest);
+                this.frame = 0;
+                this.update();
+                return promise;
+            }
+            update() {
+                let output = '';
+                let complete = 0;
+                for (let i = 0, n = this.queue.length; i < n; i++) {
+                    let { from, to, start, end, char } = this.queue[i];
+                    if (this.frame >= end) {
+                        complete++;
+                        output += to;
+                    } else if (this.frame >= start) {
+                        if (!char || Math.random() < 0.28) {
+                            char = this.randomChar();
+                            this.queue[i].char = char;
+                        }
+                        output += `<span style="opacity: 0.5">${char}</span>`;
+                    } else {
+                        output += from;
+                    }
+                }
+                this.el.innerHTML = output;
+                if (complete === this.queue.length) {
+                    this.resolve();
+                } else {
+                    this.frameRequest = requestAnimationFrame(this.update);
+                    this.frame++;
+                }
+            }
+            randomChar() {
+                return this.chars[Math.floor(Math.random() * this.chars.length)];
+            }
+        }
+
+        const el = document.getElementById('scramble-text');
+        const fx = new TextScramble(el);
+        const statusLabel = document.getElementById('status-label');
+        const sysMsg = document.getElementById('sys-msg');
+        
+        setTimeout(() => {
+            fx.setText('TECH VASTVIKTTA');
+        }, 800);
+
+        setInterval(() => {
+            if (Math.random() > 0.9) {
+                el.classList.add('glitch-active');
+                setTimeout(() => {
+                    el.classList.remove('glitch-active');
+                    if(Math.random() > 0.5) fx.setText('TECH VASTVIKTTA');
+                }, 200);
+            }
+        }, 3000);
+
+
+        // --- DECRYPT BUTTON LOGIC ---
+        btn.addEventListener('click', () => {
+            // START AUDIO
+            audioSys.fadeIn();
+
+            btn.style.pointerEvents = 'none';
+            btn.innerText = 'ACCESSING...';
+            btn.style.borderColor = '#fff';
+            btn.style.color = '#fff';
+            
+            el.classList.add('glitch-active');
+            config.defaultSpeed = 5; 
+            
+            statusLabel.innerText = 'System Status: BREACH DETECTED';
+            statusLabel.style.color = '#ff3333';
+
+            let scrambleInterval = setInterval(() => {
+                fx.setText('XÆA-12 ' + Math.random().toString(36).substring(7));
+            }, 100);
+
+            setTimeout(async () => {
+                clearInterval(scrambleInterval);
+                el.classList.remove('glitch-active');
+                fx.setText('ACCESS GRANTED');
+                
+                // Hide Decrypt Button
+                btn.style.display = 'none';
+
+                // Show Terminate Button
+                termBtn.style.display = 'inline-block';
+                // Small delay to allow display change to render before opacity transition
+                setTimeout(() => {
+                    termBtn.style.opacity = '1';
+                }, 50);
+
+                statusLabel.innerText = 'System Status: ROOT ACCESS OBTAINED';
+                statusLabel.style.color = '#00ff41';
+                
+                sysMsg.style.opacity = '1';
+                await typeWriter('sys-msg', "AWAITING FINAL COMMAND...");
+                
+                config.defaultSpeed = 0.3;
+            }, 2500);
+        });
+
+        // --- TERMINATE BUTTON LOGIC (MATRIX RAIN) ---
+        termBtn.addEventListener('click', () => {
+            // Trigger Shake
+            document.body.classList.add('shake-active');
+
+            // Glitch Audio out?
+            // (Optional: You could pitch bend audio here)
+
+            setTimeout(() => {
+                // Hide main UI
+                document.querySelector('.wrapper').style.opacity = '0';
+                document.body.classList.remove('shake-active');
+                
+                setTimeout(() => {
+                    document.querySelector('.wrapper').style.display = 'none';
+                }, 1000);
+
+                // Start Matrix
+                startMatrixRain();
+                
+                // Show Final Message after 2 seconds
+                setTimeout(() => {
+                    const finalMsg = document.getElementById('final-msg');
+                    finalMsg.style.display = 'block';
+                }, 2000);
+            }, 500); // Wait for half second of shake
+        });
+
+        function startMatrixRain() {
+            const canvas = document.getElementById('matrix-canvas');
+            const ctx = canvas.getContext('2d');
+            
+            canvas.style.display = 'block';
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const katakana = 'アァカサタナハマヤャラワガザダバパイィキシチニヒミリヂビピウゥクスツヌフムユュルグズブプエェケセテネヘメレゲゼデベペオォコソトノホモヨョロヲゴゾドボポヴッン';
+            const latin = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            const nums = '0123456789';
+            const alphabet = katakana + latin + nums;
+
+            const fontSize = 16;
+            const columns = canvas.width/fontSize;
+            
+            const drops = [];
+            for(let x = 0; x < columns; x++) {
+                drops[x] = 1;
+            }
+
+            function draw() {
+                // Black BG with opacity for trail effect
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = '#0F0'; 
+                ctx.font = fontSize + 'px monospace';
+
+                for(let i = 0; i < drops.length; i++) {
+                    const text = alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+                    ctx.fillText(text, i*fontSize, drops[i]*fontSize);
+
+                    if(drops[i]*fontSize > canvas.height && Math.random() > 0.975)
+                        drops[i] = 0;
+
+                    drops[i]++;
+                }
+            }
+
+            setInterval(draw, 30);
+        }
+
+        // --- PARTICLE CANVAS SYSTEM ---
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let w, h, particles;
+
+        function resize() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+            initParticles();
+        }
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * w;
+                this.y = Math.random() * h;
+                this.vx = (Math.random() - 0.5) * config.defaultSpeed;
+                this.vy = (Math.random() - 0.5) * config.defaultSpeed;
+                this.size = Math.random() * 1.5 + 0.5;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                if (this.x < 0 || this.x > w) this.vx *= -1;
+                if (this.y < 0 || this.y > h) this.vy *= -1;
+
+                let dx = mouse.x - this.x;
+                let dy = mouse.y - this.y;
+                let distance = Math.sqrt(dx*dx + dy*dy);
+                if (distance < 200) {
+                   this.x -= dx * 0.005;
+                   this.y -= dy * 0.005;
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = config.particleColor;
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            for (let i = 0; i < config.particleAmount; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, w, h);
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+                for (let j = i; j < particles.length; j++) {
+                    let dx = particles[i].x - particles[j].x;
+                    let dy = particles[i].y - particles[j].y;
+                    let distance = Math.sqrt(dx*dx + dy*dy);
+                    if (distance < config.linkRadius) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = config.lineColor;
+                        ctx.lineWidth = 0.5;
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                        ctx.closePath();
+                    }
+                    let mdx = particles[i].x - mouse.x;
+                    let mdy = particles[i].y - mouse.y;
+                    let mDist = Math.sqrt(mdx*mdx + mdy*mdy);
+                    if (mDist < 200) {
+                        ctx.beginPath();
+                        let alpha = 1 - (mDist / 200);
+                        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.3})`;
+                        ctx.lineWidth = 0.5;
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(mouse.x, mouse.y);
+                        ctx.stroke();
+                        ctx.closePath();
+                    }
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+        animate();
+    })();
+    </script>
+</body>
+</html>
